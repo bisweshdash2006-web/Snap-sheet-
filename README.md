@@ -1,8 +1,8 @@
 # SnapSheet – Smart Passport Photo Maker
 Created by Biswesh Dash. Offline-capable PWA, no server, no login; photos never leave the device.
 
-## Run locally
-python -m http.server 8080   (then open http://localhost:8080)
+## Run  live - https://bisweshdash2006-web.github.io/Snap-sheet-/
+
 
 ## Host free on GitHub Pages
 1. Create a repo and upload all files in this folder (keep the lib/ and icons/ folders).
