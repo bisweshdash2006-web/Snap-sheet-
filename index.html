@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>SnapSheet – Smart Passport Photo Maker</title>
+<meta name="claude:search" content="Passport photo maker that turns one uploaded photo into a print-ready A4 PDF sheet. Choose 35x45 mm, 2x2 inch or custom size, crop, rotate, zoom, set margins and spacing, preview and download, share or print. Works offline in the browser, no upload to any server.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#2563eb"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SnapSheet">
+<script src="lib/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#14213d;--mut:#667085;--ac:#2563eb;--bd:#e3e8f2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1523;--card:#18203a;--tx:#e8ecf7;--mut:#98a2b8;--ac:#5b8cff;--bd:#2a3556}}
+:root[data-theme="dark"]{--bg:#0f1523;--card:#18203a;--tx:#e8ecf7;--mut:#98a2b8;--ac:#5b8cff;--bd:#2a3556}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:14px 18px;background:var(--card);border-bottom:1px solid var(--bd)}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--ac);color:#fff;display:grid;place-items:center;font-size:20px}
+h1{font-size:18px;margin:0}header small{color:var(--mut);display:block}
+main{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:16px;padding:16px;max-width:1300px;margin:auto}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{font-size:14px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+input,select{width:100%;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
+input[type=range]{padding:0}input[type=checkbox]{width:auto}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+button{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600}button:disabled{opacity:.45;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.btns button{flex:1;min-width:90px}
+#edit{width:100%;max-width:280px;display:block;margin:0 auto;border:2px dashed var(--ac);border-radius:6px;touch-action:none;cursor:grab;background:#fff}
+.hint{font-size:12px;color:var(--mut);text-align:center;margin-top:6px}
+#sheetWrap{overflow:auto;max-height:78vh;background:var(--bg);border-radius:8px;text-align:center}
+#sheet{box-shadow:0 2px 12px #0003;background:#fff;max-width:none}
+.stat{font-weight:600;margin-bottom:8px}.chk{display:flex;gap:8px;align-items:center;margin:8px 0;color:var(--tx);font-size:14px}
+.recent{display:flex;flex-direction:column;gap:6px}.recent button{text-align:left;font-size:13px}
+footer{text-align:center;color:var(--mut);padding:14px;font-size:13px}
+</style></head><body>
+<header><div class="logo">▣</div><div><h1>SnapSheet</h1><small>Smart Passport Photo Maker · by Biswesh Dash</small></div><button id="inst" class="p" hidden style="margin-left:auto">Install app</button><span id="net" class="hint" style="margin-left:auto"></span></header>
+<main>
+<section>
+ <div class="card"><h2>1 · Photograph</h2>
+  <div class="btns"><button class="p" id="bUp">Upload photo</button><button id="bCam">Camera</button></div>
+  <input type="file" id="fUp" accept="image/jpeg,image/png,image/webp" hidden>
+  <input type="file" id="fCam" accept="image/*" capture="user" hidden>
+  <p class="hint" id="upMsg">JPG, JPEG, PNG or WEBP. Photos never leave your device.</p>
+ </div>
+ <div class="card"><h2>2 · Edit</h2>
+  <canvas id="edit" width="280" height="360"></canvas>
+  <p class="hint">Drag to reposition. Use sliders to zoom and rotate.</p>
+  <label>Zoom <span id="zv">1.00×</span></label><input type="range" id="zoom" min="0.5" max="4" step="0.01" value="1">
+  <label>Fine rotate <span id="rv">0°</span></label><input type="range" id="rot" min="-15" max="15" step="0.1" value="0">
+  <div class="btns" style="margin-top:8px"><button id="rl">⟲ 90°</button><button id="rr">⟳ 90°</button><button id="face">Auto-position face</button></div>
+ </div>
+ <div class="card"><h2>3 · Photo size</h2>
+  <select id="size"><option value="35,45">Indian passport · 35 × 45 mm</option><option value="51,51">Standard 2 × 2 in · 51 × 51 mm</option><option value="custom">Custom (mm)</option></select>
+  <div class="row" id="cust" hidden><div><label>Width mm</label><input type="number" id="cw" value="35" min="10" max="150"></div><div><label>Height mm</label><input type="number" id="ch" value="45" min="10" max="200"></div></div>
+ </div>
+ <div class="card"><h2>4 · A4 sheet</h2>
+  <div class="row"><div><label>Orientation</label><select id="ori"><option value="p">Portrait</option><option value="l">Landscape</option></select></div>
+  <div><label>Photos per sheet</label><select id="cnt"><option value="0">Maximum (auto)</option></select></div></div>
+  <div class="row"><div style="grid-column:1/3"><label>Total photos needed (0 = bas ek sheet bhar do)</label><input type="number" id="tot" value="0" min="0" max="500"></div></div>
+  <div class="row"><div><label>Margin mm</label><input type="number" id="mar" value="8" min="0" max="40" step="0.5"></div><div><label>Spacing mm</label><input type="number" id="gap" value="3" min="0" max="30" step="0.5"></div></div>
+  <div class="chk"><input type="checkbox" id="spread"><label style="margin:0">Spread evenly across the whole page</label></div>
+  <div class="chk"><input type="checkbox" id="cut" checked><label style="margin:0">Show cut lines</label></div>
+ </div>
+ <div class="card"><h2>Recent projects</h2><div class="recent" id="recent"><span class="hint">No saved settings yet.</span></div><button id="reset" style="margin-top:8px;width:100%">Reset &amp; start new sheet</button></div>
+</section>
+<section>
+ <div class="card"><h2>Live A4 preview</h2>
+  <div class="stat" id="stat"></div>
+  <div class="row3" style="margin-bottom:8px"><button id="zo">− Zoom out</button><button id="zi">+ Zoom in</button><button id="zf">Fit</button></div>
+  <div id="sheetWrap"><canvas id="sheet"></canvas></div>
+ </div>
+ <div class="card"><h2>Export</h2>
+  <label>PDF quality</label><select id="qual"><option value="1920" data-l="1080p">1080p · ~164 DPI (small file)</option><option value="2560" data-l="2K">2K · ~219 DPI</option><option value="3840" data-l="4K" selected>4K · ~328 DPI (recommended)</option><option value="7680" data-l="8K">8K · ~657 DPI (largest file)</option></select>
+  <div class="btns" style="margin-top:8px"><button class="p" id="gen" disabled>Generate PDF</button></div>
+  <div class="btns" style="margin-top:8px"><button id="dl" disabled>Download PDF</button><button id="wa" disabled style="background:#25d366;color:#fff;border-color:#25d366">WhatsApp</button><button id="sh" disabled>Share (other apps)</button><button id="pr" disabled>Print</button><button id="png" disabled>Sheet as PNG</button><button id="jpg" disabled>Sheet as JPG</button><button id="one" disabled>Single photo</button></div>
+  <label>WhatsApp number (optional, with country code, e.g. 919876543210)</label><input id="waNum" type="tel" inputmode="numeric" placeholder="Leave empty to pick a contact">
+  <p class="hint" id="pdfMsg">Upload a photo to begin. PDF is exact A4, photos at 300 DPI, no scaling.</p>
+ </div>
+</section></main>
+<footer>Created by Biswesh Dash · All processing happens locally on your device.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const MM=25.4,DPI=300,A4=[210,297];
+let img=null,fileName="photo",quarter=0,zoom=1,fine=0,ox=0,oy=0,pdfBlob=null,view=1,basePx=0;
+const S={size:"35,45",cw:35,ch:45,ori:"p",cnt:0,tot:0,mar:8,gap:3,spread:false,cut:true};
+const ed=$("edit"),ec=ed.getContext("2d"),sh=$("sheet"),sc=sh.getContext("2d");
+function dims(){if(S.size==="custom")return[Math.max(10,+$("cw").value||35),Math.max(10,+$("ch").value||45)];return S.size.split(",").map(Number)}
+function drawPhoto(ctx,W,H){
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);if(!img)return;
+ const q=quarter%2===1,iw=q?img.height:img.width,ih=q?img.width:img.height;
+ const s=Math.max(W/iw,H/ih)*zoom;
+ ctx.save();ctx.translate(W/2+ox*W,H/2+oy*H);ctx.rotate((quarter*90+fine)*Math.PI/180);ctx.scale(s,s);
+ ctx.imageSmoothingQuality="high";ctx.drawImage(img,-img.width/2,-img.height/2);ctx.restore();
+}
+function drawEdit(){const[w,h]=dims();const mw=280,mh=360,r=Math.min(mw/w,mh/h);ed.width=Math.round(w*r);ed.height=Math.round(h*r);drawPhoto(ec,ed.width,ed.height)}
+function layout(){
+ const[w,h]=dims(),pw=S.ori==="p"?A4[0]:A4[1],ph=S.ori==="p"?A4[1]:A4[0];
+ const aw=pw-2*S.mar,ah=ph-2*S.mar,g=S.gap;
+ const cols=Math.max(0,Math.floor((aw+g+1e-9)/(w+g))),rows=Math.max(0,Math.floor((ah+g+1e-9)/(h+g)));
+ const max=cols*rows;let n=S.cnt>0?Math.min(S.cnt,max):max;
+ let gx=g,gy=g;
+ if(S.spread){gx=cols>1?(aw-cols*w)/(cols-1):0;gy=rows>1?(ah-rows*h)/(rows-1):0}
+ const gw=cols*w+(cols-1)*gx,gh=rows*h+(rows-1)*gy;
+ const x0=(pw-gw)/2,y0=(ph-gh)/2,pos=[];
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)if(pos.length<n)pos.push([x0+c*(w+gx),y0+r*(h+gy)]);
+ const per=pos.length,total=S.tot>0?S.tot:per,pages=per?Math.ceil(total/per):0;
+ return{w,h,pw,ph,cols,rows,max,n:per,pos,per,total,pages};
+}
+function fillCounts(max){const sel=$("cnt"),cur=S.cnt;sel.innerHTML='<option value="0">Maximum (auto)</option>';for(let i=1;i<=max;i++)sel.innerHTML+=`<option value="${i}">${i}</option>`;sel.value=cur>0&&cur<=max?cur:0;if(!(cur>0&&cur<=max))S.cnt=0}
+let lastMax=-1;
+function drawSheet(){
+ const L=layout();if(L.max!==lastMax){lastMax=L.max;fillCounts(L.max)}
+ const px=(basePx||(Math.min(760,innerWidth-60)/L.pw))*view;const W=Math.round(L.pw*px),H=Math.round(L.ph*px);
+ sh.width=W;sh.height=H;sh.style.width=W+"px";sh.style.height=H+"px";
+ sc.fillStyle="#fff";sc.fillRect(0,0,W,H);
+ const tw=Math.round(L.w*px),th=Math.round(L.h*px);
+ if(L.n){const t=document.createElement("canvas");t.width=tw;t.height=th;drawPhoto(t.getContext("2d"),tw,th);
+  L.pos.forEach(([x,y])=>{sc.drawImage(t,x*px,y*px,tw,th);if(!img){sc.strokeStyle="#bbb";sc.strokeRect(x*px,y*px,tw,th)}});
+  if(S.cut){sc.strokeStyle="#888";sc.lineWidth=1;sc.setLineDash([4,3]);L.pos.forEach(([x,y])=>sc.strokeRect(x*px,y*px,tw,th));sc.setLineDash([])}}
+ $("stat").textContent=L.n?`${L.total} photos total · ${L.pages} sheet${L.pages>1?"s":""} (${L.per} per sheet, ${L.cols} × ${L.rows} grid, max ${L.max}) · ${L.w} × ${L.h} mm · ${S.ori==="p"?"portrait":"landscape"} A4${L.pages>1?" · preview shows sheet 1":""}`:"Photo is too large for the page. Reduce size or margins.";
+}
+function refresh(){drawEdit();drawSheet();pdfBlob=null;$("dl").disabled=$("sh").disabled=$("wa").disabled=$("pr").disabled=true;save()}
+async function load(file){
+ if(!/^image\/(jpe?g|png|webp)$/.test(file.type)){$("upMsg").textContent="Unsupported format. Use JPG, PNG or WEBP.";return}
+ const url=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{img=im;fileName=file.name.replace(/\.[^.]+$/,"");quarter=0;zoom=1;fine=0;ox=oy=0;syncSliders();$("gen").disabled=$("one").disabled=$("png").disabled=$("jpg").disabled=false;$("upMsg").textContent=`Loaded ${file.name} (${im.width}×${im.height}px)`;$("pdfMsg").textContent="Ready. Adjust, then Generate PDF.";autoFace();refresh()};
+ im.onerror=()=>$("upMsg").textContent="Could not read that image.";im.src=url;
+}
+async function autoFace(){
+ if(!img||!("FaceDetector"in window)){return}
+ try{const f=await new window.FaceDetector().detect(img);if(!f.length)return;const b=f[0].boundingBox;
+  const[w,h]=dims(),q=quarter%2===1;if(q)return;
+  // want face height ~ 55% of frame; center on face slightly above middle
+  const cover=Math.max(1/img.width*1,0);const frameH=b.height/0.55,scaleNeeded=h/frameH;
+  const base=Math.max(w/img.width,h/img.height);zoom=Math.min(4,Math.max(.5,scaleNeeded/base));
+  const s=base*zoom,cx=b.x+b.width/2,cy=b.y+b.height/2+b.height*0.05;
+  ox=-(cx-img.width/2)*s/ (w/1);oy=-(cy-img.height/2)*s/(h/1);
+  ox=-(cx-img.width/2)*s/(w*1/1)*(1);oy=-(cy-img.height/2)*s/(h*1/1);
+  // offsets are fractions of frame in px units; frame in px = w,h at this scale
+  syncSliders();refresh()}catch(e){}
+}
+function syncSliders(){$("zoom").value=zoom;$("rot").value=fine;$("zv").textContent=zoom.toFixed(2)+"×";$("rv").textContent=fine.toFixed(1)+"°"}
+let drag=null;
+ed.addEventListener("pointerdown",e=>{if(!img)return;drag={x:e.clientX,y:e.clientY,ox,oy};ed.setPointerCapture(e.pointerId);ed.style.cursor="grabbing"});
+ed.addEventListener("pointermove",e=>{if(!drag)return;const r=ed.getBoundingClientRect();ox=drag.ox+(e.clientX-drag.x)/r.width;oy=drag.oy+(e.clientY-drag.y)/r.height;drawEdit();drawSheet()});
+ed.addEventListener("pointerup",()=>{drag=null;ed.style.cursor="grab";refresh()});
+ed.addEventListener("wheel",e=>{if(!img)return;e.preventDefault();zoom=Math.min(4,Math.max(.5,zoom*(e.deltaY<0?1.05:.95)));syncSliders();refresh()},{passive:false});
+$("zoom").oninput=e=>{zoom=+e.target.value;syncSliders();refresh()};
+$("rot").oninput=e=>{fine=+e.target.value;syncSliders();refresh()};
+$("rl").onclick=()=>{quarter=(quarter+3)%4;refresh()};$("rr").onclick=()=>{quarter=(quarter+1)%4;refresh()};
+$("face").onclick=()=>{if(!img)return;if("FaceDetector"in window){autoFace()}else{zoom=1.15;ox=0;oy=0.04;syncSliders();refresh();$("upMsg").textContent="Face detection isn't supported in this browser; applied a centred head-and-shoulders framing. Fine-tune by dragging."}};
+$("bUp").onclick=()=>$("fUp").click();$("bCam").onclick=()=>$("fCam").click();
+$("fUp").onchange=e=>e.target.files[0]&&load(e.target.files[0]);$("fCam").onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+document.body.addEventListener("dragover",e=>e.preventDefault());document.body.addEventListener("drop",e=>{e.preventDefault();e.dataTransfer.files[0]&&load(e.dataTransfer.files[0])});
+function readSettings(){S.size=$("size").value;S.cw=+$("cw").value;S.ch=+$("ch").value;S.ori=$("ori").value;S.cnt=+$("cnt").value;S.tot=Math.max(0,Math.min(500,Math.floor(+$("tot").value||0)));S.mar=Math.max(0,+$("mar").value||0);S.gap=Math.max(0,+$("gap").value||0);S.spread=$("spread").checked;S.cut=$("cut").checked;$("cust").hidden=S.size!=="custom"}
+["size","cw","ch","ori","cnt","tot","mar","gap","spread","cut"].forEach(id=>$(id).addEventListener("input",()=>{readSettings();refresh()}));
+$("zi").onclick=()=>{view=Math.min(4,view*1.25);drawSheet()};$("zo").onclick=()=>{view=Math.max(.3,view/1.25);drawSheet()};$("zf").onclick=()=>{view=1;drawSheet()};
+function makeTile(){const[w,h]=dims(),c=document.createElement("canvas");const dpi=(+$("qual").value)/(297/MM);c.width=Math.round(w/MM*dpi);c.height=Math.round(h/MM*dpi);drawPhoto(c.getContext("2d"),c.width,c.height);return c}
+function buildPDF(){
+ const L=layout();if(!L.n)throw new Error("No photos fit");
+ const{jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4",orientation:S.ori==="p"?"portrait":"landscape",compress:false});
+ doc.setProperties({title:"Passport photo sheet",author:"Biswesh Dash",creator:"SnapSheet by Biswesh Dash"});
+ const data=makeTile().toDataURL("image/jpeg",+$("qual").value>=3840?0.97:0.92);
+ for(let p=0;p<L.pages;p++){if(p>0)doc.addPage("a4",S.ori==="p"?"portrait":"landscape");
+  const pp=L.pos.slice(0,Math.min(L.per,L.total-p*L.per));
+  pp.forEach(([x,y])=>doc.addImage(data,"JPEG",x,y,L.w,L.h,"passport","NONE"));
+  if(S.cut){doc.setDrawColor(130);doc.setLineWidth(0.1);doc.setLineDashPattern([1.2,1],0);pp.forEach(([x,y])=>doc.rect(x,y,L.w,L.h))}}
+ return doc.output("blob");
+}
+const fname=()=>`passport-sheet-${dims().join("x")}mm-${$("qual").selectedOptions[0].dataset.l}.pdf`;
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$("gen").onclick=()=>{try{$("pdfMsg").textContent="Generating…";setTimeout(()=>{pdfBlob=buildPDF();$("dl").disabled=$("sh").disabled=$("wa").disabled=$("pr").disabled=false;$("pdfMsg").textContent=`PDF ready (${(pdfBlob.size/1048576).toFixed(2)} MB). Use Download, Share or Print.`;saveRecent()},20)}catch(e){$("pdfMsg").textContent="Could not generate: "+e.message}};
+$("dl").onclick=()=>pdfBlob&&download(pdfBlob,fname());
+$("qual").onchange=()=>{pdfBlob=null;$("dl").disabled=$("sh").disabled=$("wa").disabled=$("pr").disabled=true;$("pdfMsg").textContent="Quality changed. Generate the PDF again."};
+$("wa").onclick=async()=>{if(!pdfBlob)return;const f=new File([pdfBlob],fname(),{type:"application/pdf"}),num=($("waNum").value||"").replace(/\D/g,""),txt="Passport photo sheet (made with SnapSheet by Biswesh Dash)";
+ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Passport photo sheet",text:txt});return}}catch(e){if(e.name==="AbortError")return}
+ download(pdfBlob,fname());window.open("https://wa.me/"+num+"?text="+encodeURIComponent(txt),"_blank");$("pdfMsg").textContent="PDF downloaded. WhatsApp opened: attach the downloaded file in the chat."};
+$("sh").onclick=async()=>{if(!pdfBlob)return;const f=new File([pdfBlob],fname(),{type:"application/pdf"});
+ try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:"Passport photo sheet"});else{window.open("https://wa.me/?text="+encodeURIComponent("Passport photo sheet PDF (attach the downloaded file)"),"_blank");download(pdfBlob,fname());$("pdfMsg").textContent="Sharing files isn't supported here. PDF downloaded; attach it in WhatsApp."}}catch(e){}};
+$("pr").onclick=()=>{if(!pdfBlob)return;const u=URL.createObjectURL(pdfBlob);
+ const fallback=()=>{const w=window.open(u,"_blank");if(!w){download(pdfBlob,fname());$("pdfMsg").textContent="PDF downloaded. Open it and print at 100% (Actual size)."}else $("pdfMsg").textContent="Opened PDF. Print with A4 and scale 100% / Actual size."};
+ const f=document.createElement("iframe");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+ f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print();$("pdfMsg").textContent="Print dialog opened. Choose A4 and scale 100% / Actual size. If nothing appeared, use Download PDF and print the file."}catch(e){fallback()}};
+ f.onerror=fallback;document.body.appendChild(f);f.src=u};
+$("one").onclick=()=>{makeTile().toBlob(b=>download(b,`${fileName}-${dims().join("x")}mm.jpg`),"image/jpeg",0.97)};
+function sheetCanvas(){const L=layout(),ppm=Math.min(+$("qual").value,3840)/297,c=document.createElement("canvas");c.width=Math.round(L.pw*ppm);c.height=Math.round(L.ph*ppm);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+ const t=makeTile(),tw=L.w*ppm,th=L.h*ppm;x.imageSmoothingQuality="high";L.pos.forEach(([a,b])=>x.drawImage(t,a*ppm,b*ppm,tw,th));
+ if(S.cut){x.strokeStyle="#888";x.lineWidth=Math.max(1,ppm*0.1);x.setLineDash([ppm*1.2,ppm]);L.pos.forEach(([a,b])=>x.strokeRect(a*ppm,b*ppm,tw,th))}return c}
+$("png").onclick=()=>{if(!img)return;sheetCanvas().toBlob(b=>download(b,fname().replace(".pdf",".png")),"image/png")};
+$("jpg").onclick=()=>{if(!img)return;sheetCanvas().toBlob(b=>download(b,fname().replace(".pdf",".jpg")),"image/jpeg",0.95)};
+$("reset").onclick=()=>{img=null;quarter=0;zoom=1;fine=0;ox=oy=0;pdfBlob=null;$("gen").disabled=$("one").disabled=$("png").disabled=$("jpg").disabled=true;$("fUp").value=$("fCam").value="";$("upMsg").textContent="JPG, JPEG, PNG or WEBP. Photos never leave your device.";$("pdfMsg").textContent="Upload a photo to begin.";syncSliders();refresh()};
+function save(){try{localStorage.setItem("snap_settings",JSON.stringify(S))}catch(e){}}
+function getRecent(){try{return JSON.parse(localStorage.getItem("snap_recent")||"[]")}catch(e){return[]}}
+function saveRecent(){try{const r=getRecent();r.unshift({t:new Date().toLocaleString(),n:fileName,S:{...S}});localStorage.setItem("snap_recent",JSON.stringify(r.slice(0,5)));showRecent()}catch(e){}}
+function setRecent(r){try{localStorage.setItem("snap_recent",JSON.stringify(r))}catch(e){}showRecent()}
+function recentLabel(p){return `${p.n} · ${p.S.size==="custom"?p.S.cw+"×"+p.S.ch:p.S.size.replace(",","×")} mm · ${p.S.ori==="p"?"Portrait":"Landscape"}`}
+async function shareRecent(p){const text=`Passport photo sheet: ${recentLabel(p)}, margin ${p.S.mar} mm, spacing ${p.S.gap} mm. Made with SnapSheet by Biswesh Dash.`;
+ try{if(navigator.share){await navigator.share({title:"Passport photo sheet",text});return}}catch(e){return}
+ try{await navigator.clipboard.writeText(text);$("pdfMsg").textContent="Sharing isn't supported here. Details copied to clipboard."}catch(e){$("pdfMsg").textContent=text}}
+function showRecent(){const r=getRecent(),el=$("recent");el.innerHTML="";
+ if(!r.length){el.innerHTML='<span class="hint">No saved settings yet.</span>';return}
+ r.forEach((p,i)=>{const row=document.createElement("div");row.style.cssText="display:flex;gap:6px";
+  const b=document.createElement("button");b.style.flex="1";b.textContent=`${p.t} · ${recentLabel(p)}`;b.title="Apply these settings";b.onclick=()=>{Object.assign(S,p.S);applySettings();refresh()};
+  const s=document.createElement("button");s.textContent="Share";s.onclick=()=>shareRecent(p);
+  const d=document.createElement("button");d.textContent="✕";d.title="Remove";d.setAttribute("aria-label","Remove");d.onclick=()=>{const a=getRecent();a.splice(i,1);setRecent(a)};
+  row.append(b,s,d);el.appendChild(row)});
+ const c=document.createElement("button");c.textContent="Clear all recent";c.onclick=()=>setRecent([]);el.appendChild(c)}
+function applySettings(){$("size").value=S.size;$("cw").value=S.cw;$("ch").value=S.ch;$("ori").value=S.ori;$("tot").value=S.tot||0;$("mar").value=S.mar;$("gap").value=S.gap;$("spread").checked=S.spread;$("cut").checked=S.cut;$("cust").hidden=S.size!=="custom";lastMax=-1;drawSheet();$("cnt").value=S.cnt}
+try{const s=JSON.parse(localStorage.getItem("snap_settings")||"null");if(s)Object.assign(S,s)}catch(e){}
+applySettings();showRecent();refresh();
+addEventListener("resize",()=>drawSheet());
+let dip=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;$("inst").hidden=false;$("net").hidden=true});
+$("inst").onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$("inst").hidden=true};
+addEventListener("appinstalled",()=>{$("inst").hidden=true});
+function netStat(){$("net").textContent=navigator.onLine?"":"Offline mode"}addEventListener("online",netStat);addEventListener("offline",netStat);netStat();
+try{if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+</script></body></html>
